@@ -14,7 +14,8 @@ public enum ToastIcon
 
 public partial class ToastWindow : Window
 {
-    private readonly DispatcherTimer _timer;
+    private DispatcherTimer? _fadeTimer;
+    private DispatcherTimer? _autoCloseTimer;
 
     public ToastWindow(string title, string message, ToastIcon icon = ToastIcon.Success)
     {
@@ -23,7 +24,6 @@ public partial class ToastWindow : Window
         TitleText.Text = title;
         MessageText.Text = message;
 
-        // Ant Design 配色
         var color = icon switch
         {
             ToastIcon.Success => Color.FromRgb(82, 196, 26),
@@ -34,75 +34,65 @@ public partial class ToastWindow : Window
 
         LeftBar.Background = new SolidColorBrush(color);
 
-        // 先 measure 和 arrange 获取真实高度
-        Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
-        Arrange(new Rect(DesiredSize));
+        Loaded += (_, _) =>
+        {
+            var workArea = SystemParameters.WorkArea;
+            Left = 20;
+            Top = workArea.Bottom - ActualHeight - 20;
+            Opacity = 0;
+            Show();
+            BeginFadeIn();
+        };
 
-        var workArea = SystemParameters.WorkArea;
-        var targetLeft = workArea.Right - DesiredSize.Width - 20;
-        var targetTop = workArea.Bottom - DesiredSize.Height - 20;
-
-        Left = workArea.Right + DesiredSize.Width;
-        Top = targetTop;
-        Opacity = 0;
-
-        Show();
-        BeginSlideIn(targetLeft);
-
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        _timer.Tick += (_, _) => BeginFadeOut();
-        _timer.Start();
+        _autoCloseTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _autoCloseTimer.Tick += (_, _) =>
+        {
+            _autoCloseTimer?.Stop();
+            BeginFadeOut();
+        };
     }
 
-    private void BeginSlideIn(double targetLeft)
+    private void BeginFadeIn()
     {
-        var slideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        var startLeft = Left;
-        var endLeft = targetLeft;
-        var duration = 250.0;
+        _fadeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         var elapsed = 0.0;
+        var duration = 150.0;
 
-        slideTimer.Tick += (_, _) =>
+        _fadeTimer.Tick += (_, _) =>
         {
             elapsed += 16;
             var t = Math.Min(elapsed / duration, 1.0);
-            // easeOutQuart
-            var ease = 1 - Math.Pow(1 - t, 4);
-
-            Left = startLeft + (endLeft - startLeft) * ease;
-            Opacity = ease;
-
+            Opacity = t;
             if (t >= 1.0)
             {
-                slideTimer.Stop();
-                Left = endLeft;
-                Opacity = 1;
+                _fadeTimer?.Stop();
+                _autoCloseTimer?.Start();
             }
         };
-        slideTimer.Start();
+        _fadeTimer.Start();
     }
 
     private void BeginFadeOut()
     {
-        _timer.Stop();
+        _fadeTimer?.Stop();
+        _autoCloseTimer?.Stop();
 
-        var fadeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        var duration = 200.0;
+        _fadeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         var elapsed = 0.0;
+        var duration = 150.0;
 
-        fadeTimer.Tick += (_, _) =>
+        _fadeTimer.Tick += (_, _) =>
         {
             elapsed += 16;
             var t = Math.Min(elapsed / duration, 1.0);
             Opacity = 1 - t;
-
             if (t >= 1.0)
             {
-                fadeTimer.Stop();
+                _fadeTimer?.Stop();
                 Close();
             }
         };
-        fadeTimer.Start();
+        _fadeTimer.Start();
     }
 
     private void CloseButton_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -112,7 +102,8 @@ public partial class ToastWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _timer.Stop();
+        _fadeTimer?.Stop();
+        _autoCloseTimer?.Stop();
         base.OnClosed(e);
     }
 }
