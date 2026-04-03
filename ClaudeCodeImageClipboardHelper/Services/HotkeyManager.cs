@@ -7,7 +7,7 @@ using System.Windows.Interop;
 namespace ClaudeCodeImageClipboardHelper.Services;
 
 /// <summary>
-/// 使用 Win32 API 注册全局热键
+/// 使用 Win32 API 注册全局热键，支持 SendInput 重新注入被消费的热键
 /// </summary>
 public class HotkeyManager : IDisposable
 {
@@ -20,16 +20,72 @@ public class HotkeyManager : IDisposable
     [DllImport("user32.dll")]
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
-    // Modifier keys
+    [DllImport("user32.dll")]
+    private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
     private const uint MOD_ALT = 0x0001;
     private const uint MOD_CONTROL = 0x0002;
     private const uint MOD_SHIFT = 0x0004;
     private const uint MOD_WIN = 0x0008;
 
+    private const uint INPUT_KEYBOARD = 1;
+    private const uint KEYEVENTF_KEYUP = 0x0002;
+    private const ushort VK_CONTROL = 0x11;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT
+    {
+        public uint type;
+        public INPUTUNION u;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct INPUTUNION
+    {
+        [FieldOffset(0)]
+        public MOUSEINPUT mi;
+        [FieldOffset(0)]
+        public KEYBDINPUT ki;
+        [FieldOffset(0)]
+        public HARDWAREINPUT hi;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT
+    {
+        public int dx;
+        public int dy;
+        public uint mouseData;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT
+    {
+        public ushort wVk;
+        public ushort wScan;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HARDWAREINPUT
+    {
+        public uint uMsg;
+        public ushort wParamL;
+        public ushort wParamH;
+    }
+
     private IntPtr _windowHandle;
     private HwndSource? _source;
     private bool _isRegistered;
     private bool _disposed;
+    private (uint mod, uint vk) _currentHotkeyRaw;
+
+    private static bool _skipReinject = false;
 
     public event EventHandler? HotkeyPressed;
 
@@ -41,11 +97,17 @@ public class HotkeyManager : IDisposable
         if (key == Key.None)
             return;
 
-        // 创建隐藏窗口用于接收热键消息
-        var helper = new WindowInteropHelper(new Window { Width = 0, Height = 0, WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false });
+        var helper = new WindowInteropHelper(new Window
+        {
+            Width = 0,
+            Height = 0,
+            WindowStyle = WindowStyle.None,
+            ShowInTaskbar = false,
+            ShowActivated = false
+        });
         _windowHandle = helper.EnsureHandle();
         _source = HwndSource.FromHwnd(_windowHandle);
-        _source?.AddHook(HwndHook);
+        _source?.AddHook(WndProc);
 
         uint mod = 0;
         if ((modifiers & ModifierKeys.Alt) != 0) mod |= MOD_ALT;
@@ -54,11 +116,11 @@ public class HotkeyManager : IDisposable
         if ((modifiers & ModifierKeys.Windows) != 0) mod |= MOD_WIN;
 
         uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
+        _currentHotkeyRaw = (mod, vk);
 
         if (!RegisterHotKey(_windowHandle, HOTKEY_ID, mod, vk))
         {
             LoggingService.Error($"热键注册失败: {hotkeyString}");
-            NotificationService.ShowError($"热键 {hotkeyString} 注册失败，可能被其他应用占用");
             Cleanup();
         }
         else
@@ -66,6 +128,76 @@ public class HotkeyManager : IDisposable
             _isRegistered = true;
             LoggingService.Info($"热键注册成功: {hotkeyString}");
         }
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WM_HOTKEY && wParam.ToInt32() == HOTKEY_ID)
+        {
+            LoggingService.Info("热键触发");
+            HotkeyPressed?.Invoke(this, EventArgs.Empty);
+            handled = true;
+
+            // 只有在没有跳过时才重新注入
+            if (!_skipReinject)
+            {
+                ReInjectKey();
+            }
+            _skipReinject = false; // 重置
+        }
+        return IntPtr.Zero;
+    }
+
+    /// <summary>重新注入当前热键，让前台应用继续处理（如粘贴）</summary>
+    public void ReInjectKey()
+    {
+        try
+        {
+            var (mod, vk) = _currentHotkeyRaw;
+            var inputs = new System.Collections.Generic.List<INPUT>();
+
+            // KeyDown
+            if ((mod & MOD_CONTROL) != 0)
+                inputs.Add(MakeKeyInput(VK_CONTROL, true));
+            inputs.Add(MakeKeyInput((ushort)vk, true));
+
+            // KeyUp (反向)
+            inputs.Add(MakeKeyInput((ushort)vk, false));
+            if ((mod & MOD_CONTROL) != 0)
+                inputs.Add(MakeKeyInput(VK_CONTROL, false));
+
+            if (inputs.Count > 0)
+                SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>());
+        }
+        catch (Exception ex)
+        {
+            LoggingService.Error("重新注入热键失败", ex);
+        }
+    }
+
+    private static INPUT MakeKeyInput(ushort vk, bool keyDown)
+    {
+        return new INPUT
+        {
+            type = INPUT_KEYBOARD,
+            u = new INPUTUNION
+            {
+                ki = new KEYBDINPUT
+                {
+                    wVk = vk,
+                    wScan = 0,
+                    dwFlags = keyDown ? 0 : KEYEVENTF_KEYUP,
+                    time = 0,
+                    dwExtraInfo = IntPtr.Zero
+                }
+            }
+        };
+    }
+
+    /// <summary>通知热键管理器在本次热键中跳过重新注入（图片已处理，剪贴板已替换）</summary>
+    public static void SkipReinjectForThisHotkey()
+    {
+        _skipReinject = true;
     }
 
     public void Unregister()
@@ -82,7 +214,7 @@ public class HotkeyManager : IDisposable
     {
         if (_source != null)
         {
-            _source.RemoveHook(HwndHook);
+            _source.RemoveHook(WndProc);
             _source = null;
         }
         if (_windowHandle != IntPtr.Zero)
@@ -95,16 +227,6 @@ public class HotkeyManager : IDisposable
     [DllImport("user32.dll")]
     private static extern bool DestroyWindow(IntPtr hWnd);
 
-    private IntPtr HwndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        if (msg == WM_HOTKEY && wParam.ToInt32() == HOTKEY_ID)
-        {
-            HotkeyPressed?.Invoke(this, EventArgs.Empty);
-            handled = true;
-        }
-        return IntPtr.Zero;
-    }
-
     public static (ModifierKeys modifiers, Key key) ParseHotkey(string hotkeyString)
     {
         var parts = hotkeyString.Split('+', StringSplitOptions.RemoveEmptyEntries);
@@ -114,7 +236,7 @@ public class HotkeyManager : IDisposable
         foreach (var part in parts)
         {
             var trimmed = part.Trim();
-            if (trimmed.Equals("Ctrl", StringComparison.OrdinalIgnoreCase))
+            if (trimmed.Equals("Ctrl", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("Control", StringComparison.OrdinalIgnoreCase))
                 modifiers |= ModifierKeys.Control;
             else if (trimmed.Equals("Alt", StringComparison.OrdinalIgnoreCase))
                 modifiers |= ModifierKeys.Alt;

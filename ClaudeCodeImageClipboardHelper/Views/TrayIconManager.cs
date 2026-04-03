@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -12,7 +13,6 @@ public class TrayIconManager : IDisposable
     private TaskbarIcon? _icon;
     private readonly ConfigService _config;
     private readonly HotkeyManager _hotkeyManager;
-    private readonly WindowDetector _windowDetector;
     private ImageSaver? _imageSaver;
     private bool _disposed;
 
@@ -20,7 +20,6 @@ public class TrayIconManager : IDisposable
     {
         _config = new ConfigService();
         _hotkeyManager = new HotkeyManager();
-        _windowDetector = new WindowDetector();
     }
 
     public void Initialize()
@@ -65,40 +64,48 @@ public class TrayIconManager : IDisposable
 
     private void OnHotkeyPressed(object? sender, EventArgs e)
     {
-        LoggingService.Info("Hotkey pressed, checking WT window...");
-        // 检查前台窗口
-        if (!_windowDetector.IsWindowsTerminalActive())
-            return;
-
-        // 读取剪贴板图片
+        // 检查剪贴板是否有图片
         var image = ClipboardService.GetClipboardImage();
-        if (image == null)
+
+        if (image != null)
         {
-            // 剪贴板无图片，静默忽略
-            return;
+            LoggingService.Info("检测到剪贴板图片，正在保存...");
+            try
+            {
+                var path = _imageSaver!.SaveImage(image);
+                LoggingService.Info($"图片已保存: {path}");
+
+                // 替换剪贴板为路径
+                if (ClipboardService.SetClipboardText(path))
+                {
+                    LoggingService.Info("路径已写入剪贴板，SendInput 将粘贴路径");
+                    NotificationService.ShowSuccess($"图片已保存，路径已复制\n{Path.GetFileName(path)}");
+                    // 图片处理成功，跳过重新注入（剪贴板已是路径）
+                    HotkeyManager.SkipReinjectForThisHotkey();
+                }
+                else
+                {
+                    LoggingService.Error("路径写入剪贴板失败");
+                    NotificationService.ShowError("保存成功，但路径写入剪贴板失败");
+                    HotkeyManager.SkipReinjectForThisHotkey();
+                }
+            }
+            catch (Exception ex)
+            {
+                LoggingService.Error("保存异常", ex);
+                NotificationService.ShowError($"保存失败: {ex.Message}");
+                HotkeyManager.SkipReinjectForThisHotkey();
+            }
+        }
+        else
+        {
+            LoggingService.Info("剪贴板无图片，继续正常粘贴");
+            // 非图片，不跳过，让热键重新注入前台应用
         }
 
-        LoggingService.Info($"Clipboard image: {(image != null)}");
-        try
-        {
-            // 保存图片
-            var path = _imageSaver!.SaveImage(image);
-            LoggingService.Info($"Image saved: {path}");
-
-            // 写入路径到剪贴板
-            ClipboardService.SetClipboardText(path);
-
-            // 清理过期图片
-            _imageSaver.CleanupOldImages();
-
-            // 通知
-            NotificationService.ShowSuccess($"图片已保存，路径已复制\n{Path.GetFileName(path)}");
-        }
-        catch (Exception ex)
-        {
-            LoggingService.Error("保存异常", ex);
-            NotificationService.ShowError($"保存失败: {ex.Message}");
-        }
+        // 清理过期图片
+        try { _imageSaver?.CleanupOldImages(); }
+        catch { }
     }
 
     private void OpenSettings()
