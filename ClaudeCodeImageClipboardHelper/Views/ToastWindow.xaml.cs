@@ -1,13 +1,22 @@
 using System;
-using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace ClaudeCodeImageClipboardHelper.Views;
 
+public enum ToastIcon
+{
+    Success,
+    Error,
+    Info
+}
+
 public partial class ToastWindow : Window
 {
-    private DispatcherTimer? _timer;
+    private readonly DispatcherTimer _timer;
+    private double _targetTop;
+    private double _currentOpacity = 0;
 
     public ToastWindow(string title, string message, ToastIcon icon = ToastIcon.Success)
     {
@@ -16,64 +25,96 @@ public partial class ToastWindow : Window
         TitleText.Text = title;
         MessageText.Text = message;
 
-        IconText.Text = icon switch
+        // Ant Design 配色
+        var (color, bg) = icon switch
         {
-            ToastIcon.Success => "✓",
-            ToastIcon.Error => "✗",
-            ToastIcon.Info => "ℹ",
-            _ => "✓"
+            ToastIcon.Success => (Color.FromRgb(82, 196, 26), Color.FromRgb(250, 250, 250)),
+            ToastIcon.Error => (Color.FromRgb(255, 77, 79), Color.FromRgb(250, 250, 250)),
+            ToastIcon.Info => (Color.FromRgb(24, 144, 255), Color.FromRgb(250, 250, 250)),
+            _ => (Color.FromRgb(82, 196, 26), Color.FromRgb(250, 250, 250))
         };
 
-        IconText.Foreground = icon switch
-        {
-            ToastIcon.Success => TypeToColor("#60A917"),
-            ToastIcon.Error => TypeToColor("#E74856"),
-            ToastIcon.Info => TypeToColor("#60A917"),
-            _ => TypeToColor("#60A917")
-        };
+        LeftBar.Background = new SolidColorBrush(color);
+        Card.Background = new SolidColorBrush(bg);
 
-        PositionBottomRight();
+        // 初始位置：屏幕右侧外
+        var workArea = SystemParameters.WorkArea;
+        _targetTop = workArea.Top + 20;
+        Left = workArea.Right + Width;
+        Top = _targetTop;
+        Opacity = 0;
+
         Show();
-        StartTimer();
+        BeginSlideIn();
+
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _timer.Tick += (_, _) => BeginFadeOut();
+        _timer.Start();
     }
 
-    private static System.Windows.Media.SolidColorBrush TypeToColor(string hex)
-    {
-        var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
-        return new System.Windows.Media.SolidColorBrush(color);
-    }
-
-    private void PositionBottomRight()
+    private void BeginSlideIn()
     {
         var workArea = SystemParameters.WorkArea;
-        Left = workArea.Right - Width - 20;
-        Top = workArea.Bottom - Height - 20;
+        _targetTop = workArea.Top + 20;
+
+        var slideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        var startLeft = workArea.Right + Width;
+        var endLeft = workArea.Right - Width - 20;
+        var duration = 250.0;
+        var elapsed = 0.0;
+
+        slideTimer.Tick += (_, _) =>
+        {
+            elapsed += 16;
+            var t = Math.Min(elapsed / duration, 1.0);
+            // easeOutQuart
+            var ease = 1 - Math.Pow(1 - t, 4);
+
+            Left = startLeft + (endLeft - startLeft) * ease;
+            Opacity = ease;
+            _currentOpacity = ease;
+
+            if (t >= 1.0)
+            {
+                slideTimer.Stop();
+                Left = endLeft;
+                Opacity = 1;
+            }
+        };
+        slideTimer.Start();
     }
 
-    private void StartTimer()
+    private void BeginFadeOut()
     {
-        _timer = new DispatcherTimer
+        _timer.Stop();
+
+        var fadeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        var duration = 200.0;
+        var elapsed = 0.0;
+
+        fadeTimer.Tick += (_, _) =>
         {
-            Interval = TimeSpan.FromSeconds(3)
+            elapsed += 16;
+            var t = Math.Min(elapsed / duration, 1.0);
+            Opacity = 1 - t;
+
+            if (t >= 1.0)
+            {
+                fadeTimer.Stop();
+                Close();
+            }
         };
-        _timer.Tick += (_, _) =>
-        {
-            _timer.Stop();
-            Close();
-        };
-        _timer.Start();
+        fadeTimer.Start();
+    }
+
+    private void CloseButton_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        BeginFadeOut();
     }
 
     protected override void OnClosed(EventArgs e)
     {
-        _timer?.Stop();
+        _timer.Stop();
         base.OnClosed(e);
     }
-}
-
-public enum ToastIcon
-{
-    Success,
-    Error,
-    Info
 }
