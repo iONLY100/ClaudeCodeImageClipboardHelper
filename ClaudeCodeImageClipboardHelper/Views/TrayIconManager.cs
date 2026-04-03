@@ -85,6 +85,9 @@ public class TrayIconManager : IDisposable
                     var path = _imageSaver!.SaveImage(image);
                     LoggingService.Info($"图片已保存: {path}");
 
+                    // 等待剪贴板稳定
+                    Thread.Sleep(50);
+
                     if (ClipboardService.SetClipboardText(path))
                     {
                         LoggingService.Info("路径已写入剪贴板，跳过重新注入");
@@ -131,6 +134,9 @@ public class TrayIconManager : IDisposable
             {
                 var path = _imageSaver!.SaveImage(image);
                 LoggingService.Info($"图片已保存: {path}");
+
+                // 等待剪贴板稳定
+                Thread.Sleep(50);
 
                 ClipboardService.SetClipboardText(path);
                 _imageSaver.CleanupOldImages();
