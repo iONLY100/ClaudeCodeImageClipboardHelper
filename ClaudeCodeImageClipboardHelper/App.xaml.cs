@@ -7,7 +7,7 @@ public partial class App : Application
 {
     private TrayIconManager? _trayIconManager;
 
-    private void OnStartup(object sender, StartupEventArgs e)
+    protected override void OnStartup(StartupEventArgs e)
     {
         MainWindow = new Window
         {
@@ -20,5 +20,17 @@ public partial class App : Application
 
         _trayIconManager = new TrayIconManager();
         _trayIconManager.Initialize();
+
+        this.DispatcherUnhandledException += (s, args) =>
+        {
+            MessageBox.Show($"程序异常: {args.Exception.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            args.Handled = true;
+        };
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _trayIconManager?.Dispose();
+        base.OnExit(e);
     }
 }
