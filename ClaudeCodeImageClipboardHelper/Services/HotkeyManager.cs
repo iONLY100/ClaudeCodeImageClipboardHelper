@@ -84,8 +84,15 @@ public class HotkeyManager : IDisposable
     private bool _isRegistered;
     private bool _disposed;
     private (uint mod, uint vk) _currentHotkeyRaw;
+    private bool _skipReinject;
 
     public event EventHandler? HotkeyPressed;
+
+    /// <summary>跳过下一次热键重新注入（用于图片等特殊处理场景）</summary>
+    public void SkipReinjectForThisHotkey()
+    {
+        _skipReinject = true;
+    }
 
     public void Register(string hotkeyString)
     {
@@ -135,6 +142,18 @@ public class HotkeyManager : IDisposable
             LoggingService.Info("热键触发");
             HotkeyPressed?.Invoke(this, EventArgs.Empty);
             handled = true;
+
+            // 只有在没有跳过重新注入时才注入
+            if (!_skipReinject)
+            {
+                LoggingService.Info("重新注入热键");
+                ReInjectKey();
+            }
+            else
+            {
+                LoggingService.Info("跳过重新注入");
+            }
+            _skipReinject = false;
         }
         return IntPtr.Zero;
     }

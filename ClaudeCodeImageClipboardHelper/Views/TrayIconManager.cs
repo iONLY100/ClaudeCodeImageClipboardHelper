@@ -94,27 +94,18 @@ public class TrayIconManager : IDisposable
                     var path = _imageSaver!.SaveImage(image);
                     LoggingService.Info($"图片已保存: {path}");
 
-                    // 等待剪贴板稳定
-                    Thread.Sleep(50);
+                    LoggingService.Info($"准备输入路径: {path}");
+                    InputTypingService.TypeText(path);
+                    LoggingService.Info("路径已输入");
 
-                    if (ClipboardService.SetClipboardText(path))
-                    {
-                        LoggingService.Info("路径已写入剪贴板，准备注入 Ctrl+V");
-                        NotificationService.ShowSuccess($"图片已保存，路径已复制\n{Path.GetFileName(path)}");
-
-                        // 主动注入 Ctrl+V
-                        _hotkeyManager.ReInjectKeyNow();
-                    }
-                    else
-                    {
-                        LoggingService.Error("路径写入剪贴板失败");
-                        NotificationService.ShowError("保存成功，但路径写入剪贴板失败");
-                    }
+                    NotificationService.ShowSuccess($"图片已保存，路径已输入\n{Path.GetFileName(path)}");
+                    _hotkeyManager.SkipReinjectForThisHotkey(); // 跳过重新注入
                 }
                 catch (Exception ex)
                 {
                     LoggingService.Error("保存异常", ex);
                     NotificationService.ShowError($"保存失败: {ex.Message}");
+                    _hotkeyManager.SkipReinjectForThisHotkey();
                 }
             }
             else
