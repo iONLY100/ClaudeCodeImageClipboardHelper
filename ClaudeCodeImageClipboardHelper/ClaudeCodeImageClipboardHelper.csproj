@@ -17,8 +17,8 @@
 
   <ItemGroup>
     <Resource Include="app.ico" />
-    <Resource Include="settings.ico" />
-    <Resource Include="exit.ico" />
+    <Resource Include="..\docs\icons\setting.png" />
+    <Resource Include="..\docs\icons\exit.png" />
   </ItemGroup>
 
   <ItemGroup>

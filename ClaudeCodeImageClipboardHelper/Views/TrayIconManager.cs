@@ -53,14 +53,6 @@ public class TrayIconManager : IDisposable
             new Uri("pack://application:,,,/app.ico")).Stream;
         var appIcon = new System.Drawing.Icon(iconStream);
 
-        var settingsIconStream = Application.GetResourceStream(
-            new Uri("pack://application:,,,/settings.ico")).Stream;
-        var settingsIcon = new System.Drawing.Icon(settingsIconStream);
-
-        var exitIconStream = Application.GetResourceStream(
-            new Uri("pack://application:,,,/exit.ico")).Stream;
-        var exitIcon = new System.Drawing.Icon(exitIconStream);
-
         // 右键菜单
         var contextMenu = new ContextMenu();
 
@@ -69,10 +61,8 @@ public class TrayIconManager : IDisposable
             Header = "设置",
             Icon = new System.Windows.Controls.Image
             {
-                Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
-                    settingsIcon.Handle,
-                    System.Windows.Int32Rect.Empty,
-                    System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions())
+                Source = new System.Windows.Media.Imaging.BitmapImage(
+                    new Uri("pack://application:,,,/docs/icons/setting.png"))
             }
         };
         settingsItem.Click += (_, _) => OpenSettings();
@@ -83,10 +73,8 @@ public class TrayIconManager : IDisposable
             Header = "退出",
             Icon = new System.Windows.Controls.Image
             {
-                Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
-                    exitIcon.Handle,
-                    System.Windows.Int32Rect.Empty,
-                    System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions())
+                Source = new System.Windows.Media.Imaging.BitmapImage(
+                    new Uri("pack://application:,,,/docs/icons/exit.png"))
             }
         };
         exitItem.Click += (_, _) => Exit();
