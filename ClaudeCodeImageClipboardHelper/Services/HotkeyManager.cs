@@ -57,12 +57,14 @@ public class HotkeyManager : IDisposable
 
         if (!RegisterHotKey(_windowHandle, HOTKEY_ID, mod, vk))
         {
+            LoggingService.Error($"热键注册失败: {hotkeyString}");
             NotificationService.ShowError($"热键 {hotkeyString} 注册失败，可能被其他应用占用");
             Cleanup();
         }
         else
         {
             _isRegistered = true;
+            LoggingService.Info($"热键注册成功: {hotkeyString}");
         }
     }
 

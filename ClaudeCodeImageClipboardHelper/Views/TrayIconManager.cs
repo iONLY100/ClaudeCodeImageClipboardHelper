@@ -65,6 +65,7 @@ public class TrayIconManager : IDisposable
 
     private void OnHotkeyPressed(object? sender, EventArgs e)
     {
+        LoggingService.Info("Hotkey pressed, checking WT window...");
         // 检查前台窗口
         if (!_windowDetector.IsWindowsTerminalActive())
             return;
@@ -77,10 +78,12 @@ public class TrayIconManager : IDisposable
             return;
         }
 
+        LoggingService.Info($"Clipboard image: {(image != null)}");
         try
         {
             // 保存图片
             var path = _imageSaver!.SaveImage(image);
+            LoggingService.Info($"Image saved: {path}");
 
             // 写入路径到剪贴板
             ClipboardService.SetClipboardText(path);
@@ -93,6 +96,7 @@ public class TrayIconManager : IDisposable
         }
         catch (Exception ex)
         {
+            LoggingService.Error("保存异常", ex);
             NotificationService.ShowError($"保存失败: {ex.Message}");
         }
     }
