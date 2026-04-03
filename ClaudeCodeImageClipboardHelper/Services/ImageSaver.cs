@@ -7,12 +7,12 @@ namespace ClaudeCodeImageClipboardHelper.Services;
 public class ImageSaver
 {
     private readonly string _savePath;
-    private readonly int _maxAgeHours;
+    private readonly int _maxAgeMinutes;
 
     public ImageSaver(AppSettings settings)
     {
         _savePath = ConfigService.ExpandPath(settings.SavePath);
-        _maxAgeHours = settings.MaxAgeHours;
+        _maxAgeMinutes = settings.MaxAgeMinutes;
         EnsureDirectoryExists();
         CleanupOldImages(); // 启动时清理一次
     }
@@ -35,7 +35,7 @@ public class ImageSaver
         if (!Directory.Exists(_savePath))
             return;
 
-        var cutoff = DateTime.Now.AddHours(-_maxAgeHours);
+        var cutoff = DateTime.Now.AddMinutes(-_maxAgeMinutes);
         var files = Directory.GetFiles(_savePath, "*.*")
             .Where(f => f.EndsWith(".png") || f.EndsWith(".jpg") || f.EndsWith(".bmp"));
 
