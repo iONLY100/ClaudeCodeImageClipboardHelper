@@ -131,6 +131,7 @@ public static class InputTypingService
     private const ushort VK_SHIFT = 0x10;
     private const ushort VK_CONTROL = 0x11;
     private const ushort VK_MENU = 0x12; // Alt
+    private const ushort VK_V = 0x56;
 
     private static INPUT MakeKeyInput(ushort vk, bool keyDown)
     {
@@ -187,5 +188,21 @@ public static class InputTypingService
                 }
             }
         };
+    }
+
+    /// <summary>
+    /// 使用 SendInput 直接发送 Ctrl+V 到前台窗口
+    /// </summary>
+    public static void TypeCtrlV()
+    {
+        var inputs = new List<INPUT>
+        {
+            MakeKeyInput(VK_CONTROL, true),
+            MakeKeyInput(VK_V, true),
+            MakeKeyInput(VK_V, false),
+            MakeKeyInput(VK_CONTROL, false)
+        };
+        SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>());
+        LoggingService.Info("已发送 Ctrl+V（通过 InputTypingService）");
     }
 }

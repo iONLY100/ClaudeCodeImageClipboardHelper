@@ -92,15 +92,15 @@ public class TrayIconManager : IDisposable
                     {
                         LoggingService.Info("路径已写入剪贴板，准备注入 Ctrl+V");
                         NotificationService.ShowSuccess($"图片已保存，路径已复制\n{Path.GetFileName(path)}");
-                        // 跳过重新注入（因为路径已在剪贴板，注入后会粘贴）
-                        _hotkeyManager.SkipReinjectForThisHotkey();
                     }
                     else
                     {
                         LoggingService.Error("路径写入剪贴板失败");
                         NotificationService.ShowError("保存成功，但路径写入剪贴板失败");
-                        _hotkeyManager.SkipReinjectForThisHotkey();
                     }
+                    // 发送 Ctrl+V 让前台窗口粘贴路径
+                    InputTypingService.TypeCtrlV();
+                    _hotkeyManager.SkipReinjectForThisHotkey();
                 }
                 catch (Exception ex)
                 {
@@ -112,7 +112,9 @@ public class TrayIconManager : IDisposable
             else
             {
                 LoggingService.Info("剪贴板无图片，让热键继续传递");
-                // 非图片，直接返回，让 WndProc 中的 ReInjectKey 继续注入热键
+                // 非图片：直接发送 Ctrl+V，让前台窗口正常粘贴
+                InputTypingService.TypeCtrlV();
+                _hotkeyManager.SkipReinjectForThisHotkey();
                 return;
             }
         }

@@ -143,17 +143,13 @@ public class HotkeyManager : IDisposable
             HotkeyPressed?.Invoke(this, EventArgs.Empty);
             handled = true;
 
-            // 只有在没有跳过重新注入时才注入
-            if (!_skipReinject)
+            // 不自动注入，由 TrayIconManager 决定何时注入
+            // 如果 TrayIconManager 调用了 SkipReinjectForThisHotkey，则本次热键不注入
+            if (_skipReinject)
             {
-                LoggingService.Info("重新注入热键");
-                ReInjectKey();
+                LoggingService.Info("跳过重新注入（由 TrayIconManager 控制）");
+                _skipReinject = false;
             }
-            else
-            {
-                LoggingService.Info("跳过重新注入");
-            }
-            _skipReinject = false;
         }
         return IntPtr.Zero;
     }
