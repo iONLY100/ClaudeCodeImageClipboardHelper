@@ -7,7 +7,7 @@ using System.Windows.Interop;
 namespace ClaudeCodeImageClipboardHelper.Services;
 
 /// <summary>
-/// 使用 Win32 API 注册全局热键，支持 SendInput 重新注入被消费的热键
+/// 使用 Win32 API 注册全局热键
 /// </summary>
 public class HotkeyManager : IDisposable
 {
@@ -21,79 +21,20 @@ public class HotkeyManager : IDisposable
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     [DllImport("user32.dll")]
-    private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+    private static extern bool DestroyWindow(IntPtr hWnd);
 
     private const uint MOD_ALT = 0x0001;
     private const uint MOD_CONTROL = 0x0002;
     private const uint MOD_SHIFT = 0x0004;
     private const uint MOD_WIN = 0x0008;
 
-    private const uint INPUT_KEYBOARD = 1;
-    private const uint KEYEVENTF_KEYUP = 0x0002;
-    private const ushort VK_CONTROL = 0x11;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct INPUT
-    {
-        public uint type;
-        public INPUTUNION u;
-    }
-
-    [StructLayout(LayoutKind.Explicit)]
-    private struct INPUTUNION
-    {
-        [FieldOffset(0)]
-        public MOUSEINPUT mi;
-        [FieldOffset(0)]
-        public KEYBDINPUT ki;
-        [FieldOffset(0)]
-        public HARDWAREINPUT hi;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MOUSEINPUT
-    {
-        public int dx;
-        public int dy;
-        public uint mouseData;
-        public uint dwFlags;
-        public uint time;
-        public IntPtr dwExtraInfo;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct KEYBDINPUT
-    {
-        public ushort wVk;
-        public ushort wScan;
-        public uint dwFlags;
-        public uint time;
-        public IntPtr dwExtraInfo;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct HARDWAREINPUT
-    {
-        public uint uMsg;
-        public ushort wParamL;
-        public ushort wParamH;
-    }
-
     private IntPtr _windowHandle;
     private Window? _helperWindow;
     private HwndSource? _source;
     private bool _isRegistered;
     private bool _disposed;
-    private (uint mod, uint vk) _currentHotkeyRaw;
-    private bool _skipReinject;
 
     public event EventHandler? HotkeyPressed;
-
-    /// <summary>跳过下一次热键重新注入（用于图片等特殊处理场景）</summary>
-    public void SkipReinjectForThisHotkey()
-    {
-        _skipReinject = true;
-    }
 
     public void Register(string hotkeyString)
     {
@@ -123,7 +64,6 @@ public class HotkeyManager : IDisposable
         if ((modifiers & ModifierKeys.Windows) != 0) mod |= MOD_WIN;
 
         uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
-        _currentHotkeyRaw = (mod, vk);
 
         if (!RegisterHotKey(_windowHandle, HOTKEY_ID, mod, vk))
         {
@@ -144,68 +84,8 @@ public class HotkeyManager : IDisposable
             LoggingService.Info("热键触发");
             HotkeyPressed?.Invoke(this, EventArgs.Empty);
             handled = true;
-
-            // 不自动注入，由 TrayIconManager 决定何时注入
-            // 如果 TrayIconManager 调用了 SkipReinjectForThisHotkey，则本次热键不注入
-            if (_skipReinject)
-            {
-                LoggingService.Info("跳过重新注入（由 TrayIconManager 控制）");
-                _skipReinject = false;
-            }
         }
         return IntPtr.Zero;
-    }
-
-    /// <summary>供外部调用重新注入热键</summary>
-    public void ReInjectKeyNow()
-    {
-        ReInjectKey();
-    }
-
-    /// <summary>重新注入当前热键，让前台应用继续处理（如粘贴）</summary>
-    public void ReInjectKey()
-    {
-        try
-        {
-            var (mod, vk) = _currentHotkeyRaw;
-            var inputs = new System.Collections.Generic.List<INPUT>();
-
-            // KeyDown
-            if ((mod & MOD_CONTROL) != 0)
-                inputs.Add(MakeKeyInput(VK_CONTROL, true));
-            inputs.Add(MakeKeyInput((ushort)vk, true));
-
-            // KeyUp (反向)
-            inputs.Add(MakeKeyInput((ushort)vk, false));
-            if ((mod & MOD_CONTROL) != 0)
-                inputs.Add(MakeKeyInput(VK_CONTROL, false));
-
-            if (inputs.Count > 0)
-                SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>());
-        }
-        catch (Exception ex)
-        {
-            LoggingService.Error("重新注入热键失败", ex);
-        }
-    }
-
-    private static INPUT MakeKeyInput(ushort vk, bool keyDown)
-    {
-        return new INPUT
-        {
-            type = INPUT_KEYBOARD,
-            u = new INPUTUNION
-            {
-                ki = new KEYBDINPUT
-                {
-                    wVk = vk,
-                    wScan = 0,
-                    dwFlags = keyDown ? 0 : KEYEVENTF_KEYUP,
-                    time = 0,
-                    dwExtraInfo = IntPtr.Zero
-                }
-            }
-        };
     }
 
     public void Unregister()
@@ -236,9 +116,6 @@ public class HotkeyManager : IDisposable
             _helperWindow = null;
         }
     }
-
-    [DllImport("user32.dll")]
-    private static extern bool DestroyWindow(IntPtr hWnd);
 
     public static (ModifierKeys modifiers, Key key) ParseHotkey(string hotkeyString)
     {
