@@ -10,8 +10,7 @@ public static class LoggingService
     static LoggingService()
     {
         var logDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ClaudeCodeImageClipboardHelper", "logs");
+            AppDomain.CurrentDomain.BaseDirectory, "logs");
         Directory.CreateDirectory(logDir);
         LogPath = Path.Combine(logDir, $"app_{DateTime.Now:yyyyMMdd}.log");
     }

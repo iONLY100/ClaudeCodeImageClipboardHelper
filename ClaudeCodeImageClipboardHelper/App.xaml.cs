@@ -22,7 +22,7 @@ public partial class App : Application
 
         LoggingService.Info("程序启动");
         LoggingService.Info($"版本: {typeof(LoggingService).Assembly.GetName().Version}");
-        LoggingService.Info($"日志路径: {Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)}\\ClaudeCodeImageClipboardHelper\\logs");
+        LoggingService.Info($"日志路径: {AppDomain.CurrentDomain.BaseDirectory}logs");
 
         MainWindow = new Window
         {

@@ -14,9 +14,6 @@ public enum ToastIcon
 
 public partial class ToastWindow : Window
 {
-    private DispatcherTimer? _fadeTimer;
-    private DispatcherTimer? _autoCloseTimer;
-
     public ToastWindow(string title, string message, ToastIcon icon = ToastIcon.Success)
     {
         InitializeComponent();
@@ -34,76 +31,72 @@ public partial class ToastWindow : Window
 
         LeftBar.Background = new SolidColorBrush(color);
 
-        Loaded += (_, _) =>
-        {
-            var workArea = SystemParameters.WorkArea;
-            Left = 20;
-            Top = workArea.Bottom - ActualHeight - 20;
-            Opacity = 0;
-            Show();
-            BeginFadeIn();
-        };
+        // 初始在屏幕右下角外
+        var workArea = SystemParameters.WorkArea;
+        Left = workArea.Right;
+        Top = workArea.Bottom;
 
-        _autoCloseTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        _autoCloseTimer.Tick += (_, _) =>
+        Show();
+
+        // 等窗口渲染完成后定位，再播放动画
+        Dispatcher.BeginInvoke(new Action(() =>
         {
-            _autoCloseTimer?.Stop();
+            var wa = SystemParameters.WorkArea;
+            Left = wa.Right - ActualWidth - 20;
+            Top = wa.Bottom - ActualHeight - 20;
+            BeginFadeIn();
+        }), DispatcherPriority.Loaded);
+
+        // 3秒后淡出
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
             BeginFadeOut();
         };
+        timer.Start();
     }
 
     private void BeginFadeIn()
     {
-        _fadeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        var elapsed = 0.0;
-        var duration = 150.0;
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        double elapsed = 0;
+        const double duration = 200;
 
-        _fadeTimer.Tick += (_, _) =>
+        t.Tick += (_, _) =>
         {
             elapsed += 16;
-            var t = Math.Min(elapsed / duration, 1.0);
-            Opacity = t;
-            if (t >= 1.0)
-            {
-                _fadeTimer?.Stop();
-                _autoCloseTimer?.Start();
-            }
+            var progress = Math.Min(elapsed / duration, 1.0);
+            // easeOut
+            var ease = 1 - Math.Pow(1 - progress, 3);
+            Opacity = ease;
+            if (progress >= 1.0) t.Stop();
         };
-        _fadeTimer.Start();
+        t.Start();
     }
 
     private void BeginFadeOut()
     {
-        _fadeTimer?.Stop();
-        _autoCloseTimer?.Stop();
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        double elapsed = 0;
+        const double duration = 200;
 
-        _fadeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        var elapsed = 0.0;
-        var duration = 150.0;
-
-        _fadeTimer.Tick += (_, _) =>
+        t.Tick += (_, _) =>
         {
             elapsed += 16;
-            var t = Math.Min(elapsed / duration, 1.0);
-            Opacity = 1 - t;
-            if (t >= 1.0)
+            var progress = Math.Min(elapsed / duration, 1.0);
+            Opacity = 1 - progress;
+            if (progress >= 1.0)
             {
-                _fadeTimer?.Stop();
+                t.Stop();
                 Close();
             }
         };
-        _fadeTimer.Start();
+        t.Start();
     }
 
     private void CloseButton_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         BeginFadeOut();
-    }
-
-    protected override void OnClosed(EventArgs e)
-    {
-        _fadeTimer?.Stop();
-        _autoCloseTimer?.Stop();
-        base.OnClosed(e);
     }
 }
