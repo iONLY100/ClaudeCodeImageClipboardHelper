@@ -62,7 +62,7 @@ public class TrayIconManager : IDisposable
             Icon = new System.Windows.Controls.Image
             {
                 Source = new System.Windows.Media.Imaging.BitmapImage(
-                    new Uri("pack://application:,,,/docs/icons/setting.png"))
+                    new Uri("pack://application:,,,/setting.png"))
             }
         };
         settingsItem.Click += (_, _) => OpenSettings();
@@ -74,7 +74,7 @@ public class TrayIconManager : IDisposable
             Icon = new System.Windows.Controls.Image
             {
                 Source = new System.Windows.Media.Imaging.BitmapImage(
-                    new Uri("pack://application:,,,/docs/icons/exit.png"))
+                    new Uri("pack://application:,,,/exit.png"))
             }
         };
         exitItem.Click += (_, _) => Exit();
