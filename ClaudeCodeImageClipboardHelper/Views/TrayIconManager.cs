@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using Hardcodet.Wpf.TaskbarNotification;
@@ -10,6 +11,14 @@ namespace ClaudeCodeImageClipboardHelper.Views;
 
 public class TrayIconManager : IDisposable
 {
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
+
+    private const int WM_PASTE = 0x0302;
+
     private TaskbarIcon? _icon;
     private readonly ConfigService _config;
     private readonly HotkeyManager _hotkeyManager;
@@ -90,28 +99,33 @@ public class TrayIconManager : IDisposable
 
                     if (ClipboardService.SetClipboardText(path))
                     {
-                        LoggingService.Info("路径已写入剪贴板，跳过重新注入");
+                        LoggingService.Info("路径已写入剪贴板，准备注入 Ctrl+V");
                         NotificationService.ShowSuccess($"图片已保存，路径已复制\n{Path.GetFileName(path)}");
-                        HotkeyManager.SkipReinjectForThisHotkey();
+
+                        // 主动注入 Ctrl+V
+                        _hotkeyManager.ReInjectKeyNow();
                     }
                     else
                     {
-                        LoggingService.Error("路径写入剪贴板失败，跳过重新注入");
+                        LoggingService.Error("路径写入剪贴板失败");
                         NotificationService.ShowError("保存成功，但路径写入剪贴板失败");
-                        HotkeyManager.SkipReinjectForThisHotkey();
                     }
                 }
                 catch (Exception ex)
                 {
                     LoggingService.Error("保存异常", ex);
                     NotificationService.ShowError($"保存失败: {ex.Message}");
-                    HotkeyManager.SkipReinjectForThisHotkey();
                 }
             }
             else
             {
-                LoggingService.Info("剪贴板无图片，继续正常粘贴");
-                // 非图片，让热键重新注入前台应用正常粘贴
+                LoggingService.Info("剪贴板无图片，让热键继续传递");
+                // 非图片，让热键继续传递 - 使用 PostMessage 发送粘贴命令到前台窗口
+                var hwnd = GetForegroundWindow();
+                if (hwnd != IntPtr.Zero)
+                {
+                    PostMessage(hwnd, WM_PASTE, IntPtr.Zero, IntPtr.Zero);
+                }
             }
         }
         else

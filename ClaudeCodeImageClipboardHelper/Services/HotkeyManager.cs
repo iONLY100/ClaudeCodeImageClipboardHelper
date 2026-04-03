@@ -85,8 +85,6 @@ public class HotkeyManager : IDisposable
     private bool _disposed;
     private (uint mod, uint vk) _currentHotkeyRaw;
 
-    private static bool _skipReinject = false;
-
     public event EventHandler? HotkeyPressed;
 
     public void Register(string hotkeyString)
@@ -137,15 +135,21 @@ public class HotkeyManager : IDisposable
             LoggingService.Info("热键触发");
             HotkeyPressed?.Invoke(this, EventArgs.Empty);
             handled = true;
-
-            // 只有在没有跳过时才重新注入
-            if (!_skipReinject)
-            {
-                ReInjectKey();
-            }
-            _skipReinject = false; // 重置
         }
         return IntPtr.Zero;
+    }
+
+    /// <summary>供外部调用重新注入热键</summary>
+    public void ReInjectKeyNow()
+    {
+        try
+        {
+            ReInjectKey();
+        }
+        catch (Exception ex)
+        {
+            LoggingService.Error("重新注入热键失败", ex);
+        }
     }
 
     /// <summary>重新注入当前热键，让前台应用继续处理（如粘贴）</summary>
@@ -192,12 +196,6 @@ public class HotkeyManager : IDisposable
                 }
             }
         };
-    }
-
-    /// <summary>通知热键管理器在本次热键中跳过重新注入（图片已处理，剪贴板已替换）</summary>
-    public static void SkipReinjectForThisHotkey()
-    {
-        _skipReinject = true;
     }
 
     public void Unregister()
