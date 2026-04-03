@@ -26,6 +26,8 @@ public partial class App : Application
         _trayIconManager = new TrayIconManager();
         _trayIconManager.Initialize();
 
+        NotificationService.ShowInfo("Claude Code 图片剪贴板助手", $"热键: {_trayIconManager.GetCurrentHotkey()}\n已就绪，请在 Windows Terminal 中使用");
+
         this.DispatcherUnhandledException += (s, args) =>
         {
             var msg = $"程序异常: {args.Exception.Message}\n{args.Exception.StackTrace}";

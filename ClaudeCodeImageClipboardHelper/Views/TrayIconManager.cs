@@ -24,6 +24,8 @@ public class TrayIconManager : IDisposable
         _windowDetector = new WindowDetector();
     }
 
+    public string GetCurrentHotkey() => _config.Settings.Hotkey;
+
     public void Initialize()
     {
         _imageSaver = new ImageSaver(_config.Settings);
