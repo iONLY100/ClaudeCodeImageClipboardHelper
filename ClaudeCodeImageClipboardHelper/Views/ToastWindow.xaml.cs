@@ -34,12 +34,15 @@ public partial class ToastWindow : Window
 
         LeftBar.Background = new SolidColorBrush(color);
 
-        // 初始位置：屏幕右侧外，下方
-        var workArea = SystemParameters.WorkArea;
-        var targetLeft = workArea.Right - Width - 20;
-        var targetTop = workArea.Bottom - Height - 20;
+        // 先 measure 和 arrange 获取真实高度
+        Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
+        Arrange(new Rect(DesiredSize));
 
-        Left = workArea.Right + Width;
+        var workArea = SystemParameters.WorkArea;
+        var targetLeft = workArea.Right - DesiredSize.Width - 20;
+        var targetTop = workArea.Bottom - DesiredSize.Height - 20;
+
+        Left = workArea.Right + DesiredSize.Width;
         Top = targetTop;
         Opacity = 0;
 
