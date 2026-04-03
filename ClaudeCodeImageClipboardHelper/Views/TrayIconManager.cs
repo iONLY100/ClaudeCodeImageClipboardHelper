@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using Hardcodet.Wpf.TaskbarNotification;
 using ClaudeCodeImageClipboardHelper.Services;
 
@@ -47,14 +48,39 @@ public class TrayIconManager : IDisposable
             _icon?.ShowBalloonTip(title, msg, iconType);
         });
 
+        // 加载图标资源
+        var iconStream = Application.GetResourceStream(
+            new Uri("pack://application:,,,/app.ico")).Stream;
+        var appIcon = new System.Drawing.Icon(iconStream);
+
         // 右键菜单
         var contextMenu = new ContextMenu();
 
-        var settingsItem = new MenuItem { Header = "设置" };
+        var settingsItem = new MenuItem
+        {
+            Header = "设置",
+            Icon = new System.Windows.Controls.Image
+            {
+                Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                    appIcon.Handle,
+                    System.Windows.Int32Rect.Empty,
+                    System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions())
+            }
+        };
         settingsItem.Click += (_, _) => OpenSettings();
         contextMenu.Items.Add(settingsItem);
 
-        var exitItem = new MenuItem { Header = "退出" };
+        var exitItem = new MenuItem
+        {
+            Header = "退出",
+            Icon = new System.Windows.Controls.Image
+            {
+                Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                    appIcon.Handle,
+                    System.Windows.Int32Rect.Empty,
+                    System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions())
+            }
+        };
         exitItem.Click += (_, _) => Exit();
         contextMenu.Items.Add(exitItem);
 
