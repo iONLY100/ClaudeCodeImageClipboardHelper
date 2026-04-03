@@ -51,10 +51,13 @@ public class ConfigService
         Settings = settings;
     }
 
-    /// <summary>展开环境变量，如 %TEMP% → C:\Users\xxx\AppData\Local\Temp</summary>
+    /// <summary>展开环境变量，并将相对路径解析为程序目录</summary>
     public static string ExpandPath(string path)
     {
-        return Environment.ExpandEnvironmentVariables(path);
+        var expanded = Environment.ExpandEnvironmentVariables(path);
+        if (!Path.IsPathRooted(expanded))
+            expanded = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, expanded);
+        return expanded;
     }
 
     private static AppSettings NormalizePath(AppSettings s)
