@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Windows;
 using ClaudeCodeImageClipboardHelper.Views;
 using ClaudeCodeImageClipboardHelper.Services;
@@ -7,9 +8,18 @@ namespace ClaudeCodeImageClipboardHelper;
 public partial class App : Application
 {
     private TrayIconManager? _trayIconManager;
+    private Mutex? _instanceMutex;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // 单实例检查
+        _instanceMutex = new Mutex(true, "ClaudeCodeImageClipboardHelper_SingleInstance", out var createdNew);
+        if (!createdNew)
+        {
+            MessageBox.Show("程序已在运行中。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            Environment.Exit(0);
+        }
+
         LoggingService.Info("程序启动");
         LoggingService.Info($"版本: {typeof(LoggingService).Assembly.GetName().Version}");
         LoggingService.Info($"日志路径: {Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)}\\ClaudeCodeImageClipboardHelper\\logs");
