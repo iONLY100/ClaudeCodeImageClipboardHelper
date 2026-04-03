@@ -53,6 +53,14 @@ public class TrayIconManager : IDisposable
             new Uri("pack://application:,,,/app.ico")).Stream;
         var appIcon = new System.Drawing.Icon(iconStream);
 
+        var settingsIconStream = Application.GetResourceStream(
+            new Uri("pack://application:,,,/settings.ico")).Stream;
+        var settingsIcon = new System.Drawing.Icon(settingsIconStream);
+
+        var exitIconStream = Application.GetResourceStream(
+            new Uri("pack://application:,,,/exit.ico")).Stream;
+        var exitIcon = new System.Drawing.Icon(exitIconStream);
+
         // 右键菜单
         var contextMenu = new ContextMenu();
 
@@ -62,7 +70,7 @@ public class TrayIconManager : IDisposable
             Icon = new System.Windows.Controls.Image
             {
                 Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
-                    appIcon.Handle,
+                    settingsIcon.Handle,
                     System.Windows.Int32Rect.Empty,
                     System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions())
             }
@@ -76,7 +84,7 @@ public class TrayIconManager : IDisposable
             Icon = new System.Windows.Controls.Image
             {
                 Source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
-                    appIcon.Handle,
+                    exitIcon.Handle,
                     System.Windows.Int32Rect.Empty,
                     System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions())
             }

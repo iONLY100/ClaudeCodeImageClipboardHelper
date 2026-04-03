@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <Resource Include="app.ico" />
+    <Resource Include="settings.ico" />
+    <Resource Include="exit.ico" />
   </ItemGroup>
 
   <ItemGroup>
