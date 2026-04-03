@@ -146,6 +146,10 @@ public class TrayIconManager : IDisposable
         LoggingService.Info("发送右键单击");
         InputTypingService.RightClickPaste();
 
+        // 等待粘贴完成，然后清空剪贴板
+        Thread.Sleep(200);
+        ClipboardService.ClearClipboard();
+
         NotificationService.ShowSuccess($"已粘贴: {Path.GetFileName(savedPath)}");
 
         // 清理过期图片

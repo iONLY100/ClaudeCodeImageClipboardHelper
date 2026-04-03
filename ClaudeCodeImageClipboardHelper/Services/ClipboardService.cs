@@ -80,6 +80,29 @@ public static class ClipboardService
     }
 
     /// <summary>
+    /// 清空剪贴板内容
+    /// </summary>
+    public static void ClearClipboard()
+    {
+        for (int retry = 0; retry < 10; retry++)
+        {
+            if (OpenClipboard(IntPtr.Zero))
+            {
+                try
+                {
+                    EmptyClipboard();
+                    return;
+                }
+                finally
+                {
+                    CloseClipboard();
+                }
+            }
+            Thread.Sleep(20);
+        }
+    }
+
+    /// <summary>
     /// 设置剪贴板文本，使用纯 Win32 API（避免 WPF Clipboard 隐式锁冲突）
     /// </summary>
     public static bool SetClipboardText(string text)
