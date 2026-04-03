@@ -42,12 +42,6 @@ public class TrayIconManager : IDisposable
             Application.GetResourceStream(
                 new Uri("pack://application:,,,/app.ico")).Stream);
 
-        // 初始化通知服务
-        NotificationService.Initialize((title, msg, iconType) =>
-        {
-            _icon?.ShowBalloonTip(title, msg, iconType);
-        });
-
         // 加载图标资源
         var iconStream = Application.GetResourceStream(
             new Uri("pack://application:,,,/app.ico")).Stream;
