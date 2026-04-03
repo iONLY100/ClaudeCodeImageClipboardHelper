@@ -103,6 +103,33 @@ public static class ClipboardService
     }
 
     /// <summary>
+    /// 将图片放回剪贴板（用于清空文本后恢复图片）
+    /// </summary>
+    public static void RestoreImage(BitmapSource image)
+    {
+        try
+        {
+            Thread.Sleep(50);
+            for (int retry = 0; retry < 10; retry++)
+            {
+                try
+                {
+                    Clipboard.SetImage(image);
+                    return;
+                }
+                catch
+                {
+                    Thread.Sleep(20);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            LoggingService.Error("恢复图片到剪贴板失败", ex);
+        }
+    }
+
+    /// <summary>
     /// 设置剪贴板文本，使用纯 Win32 API（避免 WPF Clipboard 隐式锁冲突）
     /// </summary>
     public static bool SetClipboardText(string text)
