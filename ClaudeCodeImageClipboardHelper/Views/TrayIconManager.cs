@@ -11,14 +11,6 @@ namespace ClaudeCodeImageClipboardHelper.Views;
 
 public class TrayIconManager : IDisposable
 {
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    private static extern bool PostMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
-
-    private const int WM_PASTE = 0x0302;
-
     private TaskbarIcon? _icon;
     private readonly ConfigService _config;
     private readonly HotkeyManager _hotkeyManager;
@@ -94,12 +86,21 @@ public class TrayIconManager : IDisposable
                     var path = _imageSaver!.SaveImage(image);
                     LoggingService.Info($"图片已保存: {path}");
 
-                    LoggingService.Info($"准备输入路径: {path}");
-                    InputTypingService.TypeText(path);
-                    LoggingService.Info("路径已输入");
+                    Thread.Sleep(50); // 等待剪贴板稳定
 
-                    NotificationService.ShowSuccess($"图片已保存，路径已输入\n{Path.GetFileName(path)}");
-                    _hotkeyManager.SkipReinjectForThisHotkey(); // 跳过重新注入
+                    if (ClipboardService.SetClipboardText(path))
+                    {
+                        LoggingService.Info("路径已写入剪贴板，准备注入 Ctrl+V");
+                        NotificationService.ShowSuccess($"图片已保存，路径已复制\n{Path.GetFileName(path)}");
+                        // 跳过重新注入（因为路径已在剪贴板，注入后会粘贴）
+                        _hotkeyManager.SkipReinjectForThisHotkey();
+                    }
+                    else
+                    {
+                        LoggingService.Error("路径写入剪贴板失败");
+                        NotificationService.ShowError("保存成功，但路径写入剪贴板失败");
+                        _hotkeyManager.SkipReinjectForThisHotkey();
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -111,12 +112,8 @@ public class TrayIconManager : IDisposable
             else
             {
                 LoggingService.Info("剪贴板无图片，让热键继续传递");
-                // 非图片，让热键继续传递 - 使用 PostMessage 发送粘贴命令到前台窗口
-                var hwnd = GetForegroundWindow();
-                if (hwnd != IntPtr.Zero)
-                {
-                    PostMessage(hwnd, WM_PASTE, IntPtr.Zero, IntPtr.Zero);
-                }
+                // 非图片，直接返回，让 WndProc 中的 ReInjectKey 继续注入热键
+                return;
             }
         }
         else
