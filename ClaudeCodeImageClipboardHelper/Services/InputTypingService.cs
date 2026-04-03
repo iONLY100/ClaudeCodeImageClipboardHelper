@@ -10,8 +10,11 @@ public static class InputTypingService
     private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
     private const uint INPUT_KEYBOARD = 1;
+    private const uint INPUT_MOUSE = 0;
     private const uint KEYEVENTF_KEYUP = 0x0002;
     private const uint KEYEVENTF_UNICODE = 0x0004;
+    private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
+    private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct INPUT
@@ -57,29 +60,16 @@ public static class InputTypingService
         public ushort wParamH;
     }
 
-    /// <summary>直接在当前前台窗口输入文本（通过 SendInput）</summary>
+    /// <summary>直接在当前前台窗口输入文本（通过 SendInput，Unicode 模式，兼容所有键盘布局）</summary>
     public static void TypeText(string text)
     {
         var inputs = new List<INPUT>();
 
         foreach (char c in text)
         {
-            if (c == '\\')
-            {
-                // 反斜杠需要特殊处理，用键盘事件
-                inputs.AddRange(TypeKeyDown(VK_OEM_5)); // \ key
-                inputs.AddRange(TypeKeyUp(VK_OEM_5));
-            }
-            else if (c >= 32 && c < 127)
-            {
-                // 普通 ASCII 字符，用 VK + Shift 组合
-                inputs.AddRange(TypeChar(c));
-            }
-            else
-            {
-                // 其他字符，用 Unicode 模式
-                inputs.AddRange(TypeUnicodeChar(c));
-            }
+            // 统一使用 Unicode 模式，兼容所有键盘布局
+            inputs.Add(MakeUnicodeKeyDown(c));
+            inputs.Add(MakeUnicodeKeyUp(c));
         }
 
         if (inputs.Count > 0)
@@ -204,5 +194,49 @@ public static class InputTypingService
         };
         SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>());
         LoggingService.Info("已发送 Ctrl+V（通过 InputTypingService）");
+    }
+
+    /// <summary>
+    /// 发送鼠标右键单击（用于命令行粘贴）
+    /// </summary>
+    public static void RightClickPaste()
+    {
+        var inputs = new INPUT[]
+        {
+            new INPUT
+            {
+                type = INPUT_MOUSE,
+                u = new INPUTUNION
+                {
+                    mi = new MOUSEINPUT
+                    {
+                        dx = 0,
+                        dy = 0,
+                        mouseData = 0,
+                        dwFlags = MOUSEEVENTF_RIGHTDOWN,
+                        time = 0,
+                        dwExtraInfo = IntPtr.Zero
+                    }
+                }
+            },
+            new INPUT
+            {
+                type = INPUT_MOUSE,
+                u = new INPUTUNION
+                {
+                    mi = new MOUSEINPUT
+                    {
+                        dx = 0,
+                        dy = 0,
+                        mouseData = 0,
+                        dwFlags = MOUSEEVENTF_RIGHTUP,
+                        time = 0,
+                        dwExtraInfo = IntPtr.Zero
+                    }
+                }
+            }
+        };
+        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+        LoggingService.Info("已发送鼠标右键单击（通过 InputTypingService）");
     }
 }

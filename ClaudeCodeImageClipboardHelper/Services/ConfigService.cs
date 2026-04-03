@@ -44,7 +44,10 @@ public class ConfigService
     public void Save(AppSettings settings)
     {
         var json = JsonSerializer.Serialize(settings, _jsonOptions);
-        File.WriteAllText(_configPath, json);
+        // 原子写入：先写临时文件，再 rename，避免断电导致配置文件损坏
+        var tempPath = _configPath + ".tmp";
+        File.WriteAllText(tempPath, json);
+        File.Move(tempPath, _configPath, overwrite: true);
         Settings = settings;
     }
 

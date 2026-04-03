@@ -19,7 +19,7 @@ public class ImageSaver
 
     public string SaveImage(BitmapSource image)
     {
-        var fileName = $"{DateTime.Now:yyyyMMdd_HHmmss}_{RandomHex(4)}.png";
+        var fileName = $"{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..8]}.png";
         var fullPath = Path.Combine(_savePath, fileName);
 
         using var fileStream = new FileStream(fullPath, FileMode.Create);
@@ -56,11 +56,4 @@ public class ImageSaver
             Directory.CreateDirectory(_savePath);
     }
 
-    private static string RandomHex(int length)
-    {
-        var rng = Random.Shared;
-        var bytes = new byte[length];
-        rng.NextBytes(bytes);
-        return Convert.ToHexString(bytes);
-    }
 }

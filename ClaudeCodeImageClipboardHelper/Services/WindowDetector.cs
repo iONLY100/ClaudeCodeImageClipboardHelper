@@ -30,8 +30,14 @@ public class WindowDetector
             return process.ProcessName.Equals(WindowsTerminalProcessName,
                 StringComparison.OrdinalIgnoreCase);
         }
-        catch
+        catch (InvalidOperationException)
         {
+            // 进程可能在 GetProcessById 和访问 ProcessName 之间退出
+            return false;
+        }
+        catch (Exception ex)
+        {
+            LoggingService.Error("检测 WT 窗口异常", ex);
             return false;
         }
     }

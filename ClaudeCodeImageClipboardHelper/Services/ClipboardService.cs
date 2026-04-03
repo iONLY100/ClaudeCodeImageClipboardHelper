@@ -46,11 +46,37 @@ public static class ClipboardService
                 return image as BitmapSource;
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // 剪贴板访问异常
+            LoggingService.Error("读取剪贴板图片失败", ex);
         }
         return null;
+    }
+
+    /// <summary>
+    /// 从剪贴板获取文件路径列表（复制文件时触发）
+    /// </summary>
+    public static IReadOnlyList<string> GetClipboardFilePaths()
+    {
+        try
+        {
+            if (Clipboard.ContainsFileDropList())
+            {
+                var files = Clipboard.GetFileDropList();
+                var list = new List<string>();
+                foreach (string? file in files)
+                {
+                    if (!string.IsNullOrEmpty(file))
+                        list.Add(file);
+                }
+                return list;
+            }
+        }
+        catch (Exception ex)
+        {
+            LoggingService.Error("读取剪贴板文件路径失败", ex);
+        }
+        return Array.Empty<string>();
     }
 
     /// <summary>

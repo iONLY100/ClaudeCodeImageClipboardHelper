@@ -80,6 +80,7 @@ public class HotkeyManager : IDisposable
     }
 
     private IntPtr _windowHandle;
+    private Window? _helperWindow;
     private HwndSource? _source;
     private bool _isRegistered;
     private bool _disposed;
@@ -102,14 +103,15 @@ public class HotkeyManager : IDisposable
         if (key == Key.None)
             return;
 
-        var helper = new WindowInteropHelper(new Window
+        _helperWindow = new Window
         {
             Width = 0,
             Height = 0,
             WindowStyle = WindowStyle.None,
             ShowInTaskbar = false,
             ShowActivated = false
-        });
+        };
+        var helper = new WindowInteropHelper(_helperWindow);
         _windowHandle = helper.EnsureHandle();
         _source = HwndSource.FromHwnd(_windowHandle);
         _source?.AddHook(WndProc);
@@ -157,14 +159,7 @@ public class HotkeyManager : IDisposable
     /// <summary>供外部调用重新注入热键</summary>
     public void ReInjectKeyNow()
     {
-        try
-        {
-            ReInjectKey();
-        }
-        catch (Exception ex)
-        {
-            LoggingService.Error("重新注入热键失败", ex);
-        }
+        ReInjectKey();
     }
 
     /// <summary>重新注入当前热键，让前台应用继续处理（如粘贴）</summary>
@@ -234,6 +229,11 @@ public class HotkeyManager : IDisposable
         {
             DestroyWindow(_windowHandle);
             _windowHandle = IntPtr.Zero;
+        }
+        if (_helperWindow != null)
+        {
+            _helperWindow.Close();
+            _helperWindow = null;
         }
     }
 
