@@ -37,7 +37,9 @@ public class TrayIconManager : IDisposable
         };
 
         // 使用程序内置图标
-        _icon.Icon = System.Drawing.SystemIcons.Application;
+        _icon.Icon = new System.Drawing.Icon(
+            Application.GetResourceStream(
+                new Uri("pack://application:,,,/app.ico")).Stream);
 
         // 初始化通知服务
         NotificationService.Initialize((title, msg, iconType) =>
