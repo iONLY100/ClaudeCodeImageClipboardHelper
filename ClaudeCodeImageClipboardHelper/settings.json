@@ -1,0 +1,6 @@
+{
+  "savePath": "%TEMP%\\ClaudeCodeImageClipboardHelper",
+  "hotkey": "Alt+V",
+  "maxAgeHours": 2,
+  "startMinimized": true
+}
