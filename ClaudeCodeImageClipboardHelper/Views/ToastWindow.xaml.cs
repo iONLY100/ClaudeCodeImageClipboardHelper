@@ -26,16 +26,15 @@ public partial class ToastWindow : Window
         MessageText.Text = message;
 
         // Ant Design 配色
-        var (color, bg) = icon switch
+        var color = icon switch
         {
-            ToastIcon.Success => (Color.FromRgb(82, 196, 26), Color.FromRgb(250, 250, 250)),
-            ToastIcon.Error => (Color.FromRgb(255, 77, 79), Color.FromRgb(250, 250, 250)),
-            ToastIcon.Info => (Color.FromRgb(24, 144, 255), Color.FromRgb(250, 250, 250)),
-            _ => (Color.FromRgb(82, 196, 26), Color.FromRgb(250, 250, 250))
+            ToastIcon.Success => Color.FromRgb(82, 196, 26),   // #52c41a
+            ToastIcon.Error => Color.FromRgb(255, 77, 79),     // #ff4d4f
+            ToastIcon.Info => Color.FromRgb(24, 144, 255),    // #1890ff
+            _ => Color.FromRgb(82, 196, 26)
         };
 
         LeftBar.Background = new SolidColorBrush(color);
-        Card.Background = new SolidColorBrush(bg);
 
         // 初始位置：屏幕右侧外
         var workArea = SystemParameters.WorkArea;
