@@ -15,8 +15,6 @@ public enum ToastIcon
 public partial class ToastWindow : Window
 {
     private readonly DispatcherTimer _timer;
-    private double _targetTop;
-    private double _currentOpacity = 0;
 
     public ToastWindow(string title, string message, ToastIcon icon = ToastIcon.Success)
     {
@@ -28,37 +26,36 @@ public partial class ToastWindow : Window
         // Ant Design 配色
         var color = icon switch
         {
-            ToastIcon.Success => Color.FromRgb(82, 196, 26),   // #52c41a
-            ToastIcon.Error => Color.FromRgb(255, 77, 79),     // #ff4d4f
-            ToastIcon.Info => Color.FromRgb(24, 144, 255),    // #1890ff
+            ToastIcon.Success => Color.FromRgb(82, 196, 26),
+            ToastIcon.Error => Color.FromRgb(255, 77, 79),
+            ToastIcon.Info => Color.FromRgb(24, 144, 255),
             _ => Color.FromRgb(82, 196, 26)
         };
 
         LeftBar.Background = new SolidColorBrush(color);
 
-        // 初始位置：屏幕右侧外
+        // 初始位置：屏幕右侧外，下方
         var workArea = SystemParameters.WorkArea;
-        _targetTop = workArea.Top + 20;
+        var targetLeft = workArea.Right - Width - 20;
+        var targetTop = workArea.Bottom - Height - 20;
+
         Left = workArea.Right + Width;
-        Top = _targetTop;
+        Top = targetTop;
         Opacity = 0;
 
         Show();
-        BeginSlideIn();
+        BeginSlideIn(targetLeft);
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _timer.Tick += (_, _) => BeginFadeOut();
         _timer.Start();
     }
 
-    private void BeginSlideIn()
+    private void BeginSlideIn(double targetLeft)
     {
-        var workArea = SystemParameters.WorkArea;
-        _targetTop = workArea.Top + 20;
-
         var slideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        var startLeft = workArea.Right + Width;
-        var endLeft = workArea.Right - Width - 20;
+        var startLeft = Left;
+        var endLeft = targetLeft;
         var duration = 250.0;
         var elapsed = 0.0;
 
@@ -71,7 +68,6 @@ public partial class ToastWindow : Window
 
             Left = startLeft + (endLeft - startLeft) * ease;
             Opacity = ease;
-            _currentOpacity = ease;
 
             if (t >= 1.0)
             {
