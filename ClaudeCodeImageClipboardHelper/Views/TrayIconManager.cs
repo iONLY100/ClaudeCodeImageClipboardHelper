@@ -50,11 +50,9 @@ public class TrayIconManager : IDisposable
         // 右键菜单
         var contextMenu = new ContextMenu();
 
-        var settingsItem = new MenuItem { Header = "设置 (打开配置文件)" };
+        var settingsItem = new MenuItem { Header = "设置" };
         settingsItem.Click += (_, _) => OpenSettings();
         contextMenu.Items.Add(settingsItem);
-
-        contextMenu.Items.Add(new Separator());
 
         var exitItem = new MenuItem { Header = "退出" };
         exitItem.Click += (_, _) => Exit();
